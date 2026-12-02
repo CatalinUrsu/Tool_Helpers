@@ -202,7 +202,8 @@ user interface interactions.
 ## Components
 
 - [DummyImage](UI/DummyImage.cs) — Invisible raycast target for UI layouts.
-- [InputManager](UI/InputManager.cs) — Help to lock/unlock input using delegate, check PointOver needed object. Implements [IInputLock](UI/IInputLock.cs), so it can be injected instead of using `Instance`.
+- [InputLock](UI/InputLock.cs) — Counted input lock without a blocker canvas: disables the EventSystem input module, checks PointOver needed object. Implements [IInputLock](UI/IInputLock.cs).
+- [InputLockNewSystem](UI/InputSystem/InputLockNewSystem.cs) — Input System version: counted locks per action map (all maps or one). Compiles only when `com.unity.inputsystem` is installed (`Helpers.UI.InputSystem` asmdef).
 - [Dropdown](UI/DropdownHelper.cs) — Extended dropdown with additional functionality:
   - Easy and well documented API
   - Reactive workflow (``using R3 collection``)
@@ -216,9 +217,10 @@ user interface interactions.
 ## Example
 
 ```csharp
-// Zenject: Container.Bind<IInputLock>().FromComponentInNewPrefab(inputManagerPrefab).AsSingle().NonLazy();
-// UI input will be blocked during whole operation
-using (_inputLock.LockInputSystem())
+// Zenject: Container.Bind<IInputLock>().FromInstance(new InputLock(eventSystem.currentInputModule)).AsSingle();
+// Input System: Container.BindInterfacesAndSelfTo<InputLockNewSystem>().FromInstance(new InputLockNewSystem(actionsAsset)).AsSingle();
+// Input will be blocked during whole operation
+using (_inputLock.Lock())
 {
     // Do some stuff
 }

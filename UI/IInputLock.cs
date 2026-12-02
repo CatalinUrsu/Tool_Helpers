@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Helpers
 {
-public interface IInputManager
+public interface IInputLock
 {
     event Action<bool> OnToggleInputLock;
 
