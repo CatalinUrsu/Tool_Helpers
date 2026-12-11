@@ -38,7 +38,7 @@ public class SceneLifecycleService: ISceneLifecycleService
             await entryPoint.Init(_progressTrackingService, sceneLoadResult.SceneLoadProgress);
         }
 
-        UniTask WaitUnloadingTask() => UniTask.WaitUntil(() => _progressTrackingService.UnloadsFinished);
+        UniTask WaitUnloadingTask() => UniTask.WaitUntil(() => _progressTrackingService.CheckUnloadsFinished());
     }
 
     public async UniTask DeinitAndUnloadScene(string sceneName, IEntryPoint entryPoint = null)

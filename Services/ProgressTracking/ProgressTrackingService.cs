@@ -11,15 +11,19 @@ public class ProgressTrackingService : IProgressTrackingService
 {
 #region Fields
 
-    public bool UnloadsFinished { get; private set; }
-    public event Action<float> OnUpdateProgress;
-    public event Action<string> OnUpdateLoadingTip;
+    public ReadOnlyReactiveProperty<float> Progress => _progress;
+    public ReadOnlyReactiveProperty<string> ProgressTip => _progressTip;
 
-    bool _loadsFinished;
-    readonly List<SceneLoadProgress> _loadingProcesses = new();
+    float _loadsProgress;
+    float _unloadsProgress;
+    readonly List<SceneLoadProgress> _loadingTasks = new();
     readonly List<UniTask> _unloadingTasks = new();
     readonly CompositeDisposable _loadDisposable = new();
     readonly CompositeDisposable _unloadDisposable = new();
+
+    readonly ReactiveProperty<float> _progress = new(0f);
+    readonly ReactiveProperty<string> _progressTip = new(string.Empty);
+
     readonly TimeSpan _delayTimeSpan = TimeSpan.FromSeconds(.25f);
 
 #endregion
@@ -30,27 +34,25 @@ public class ProgressTrackingService : IProgressTrackingService
 
     public void ResetProgress()
     {
-        _loadingProcesses.Clear();
+        _loadingTasks.Clear();
         _unloadingTasks.Clear();
-        UnloadsFinished = true;
-        _loadsFinished = false;
 
-        OnUpdateProgress?.Invoke(0);
-        OnUpdateLoadingTip?.Invoke(string.Empty);
+        _loadDisposable.Clear();
+        _unloadDisposable.Clear();
+
+        _loadsProgress = 0f;
+        _unloadsProgress = 0f;
+
+        _progress.Value = 0f;
+        _progressTip.Value = string.Empty;
     }
 
     public void RegisterLoadingProgress(params SceneLoadProgress[] sceneLoadProgress)
     {
-        _loadingProcesses.Clear();
-        _loadsFinished = false;
-        _loadingProcesses.AddRange(sceneLoadProgress);
-        _loadDisposable.Clear();
+        _loadingTasks.AddRange(sceneLoadProgress);
 
-        // Start observing progress updates at regular intervals until all unloads are finished
-        Observable.Interval(_delayTimeSpan)
-                  .TakeUntil(_ => _loadsFinished)
-                  .Subscribe(_ => UpdateProgress())
-                  .AddTo(_loadDisposable);
+        UpdateLoadingProgress();
+        TryCreateLoadDisposable();
     }
 
     public void RegisterUnloadProcesses(params UniTask[] unloadingTasks)
@@ -66,43 +68,65 @@ public class ProgressTrackingService : IProgressTrackingService
         foreach (var unloadTask in unloadingTasks)
             _unloadingTasks.Add(unloadTask);
 
-        // Mark that unloads are not finished and clear any existing disposables 
-        UnloadsFinished = false;
-        _unloadDisposable.Clear();
-
-        // Start observing progress updates at regular intervals until all unloads are finished
-        Observable.Interval(_delayTimeSpan)
-                  .TakeUntil(_ => UnloadsFinished)
-                  .Subscribe(_ => UpdateProgress())
-                  .AddTo(_unloadDisposable);
+        TryCreateUnloadDisposable();
     }
 
-    public void UpdateProgress()
+    public void UpdateLoadingTip(string progressTip) => _progressTip.Value = progressTip;
+
+#endregion
+
+#region Private methods
+
+    void TryCreateLoadDisposable()
     {
-        var loadProgress = _loadingProcesses.Count != 0 ? GetLoadTasksProgress() : 0;
-        var unloadProgress = _unloadingTasks.Count != 0 ? GetUnloadTasksProgress() : 1;
-        OnUpdateProgress?.Invoke((loadProgress + unloadProgress) / 2);
-        return;
-
-        float GetLoadTasksProgress()
+        if (_loadDisposable.Count == 0)
         {
-            var progress = _loadingProcesses.Average(progress => progress.GetAvgProgress());
-            _loadsFinished = Mathf.Approximately(progress, 1);
-
-            return progress;
-        }
-
-        float GetUnloadTasksProgress()
-        {
-            var progress = _unloadingTasks.Select(task => task.GetAwaiter().IsCompleted ? 1 : 0)
-                                          .Average(progress => (float)progress);
-            UnloadsFinished = Mathf.Approximately(progress, 1);
-
-            return progress;
+            // Start observing progress updates at regular intervals until all loads are finished
+            Observable.Interval(_delayTimeSpan)
+                      .TakeUntil(_ => CheckLoadsFinished())
+                      .Subscribe(_ => UpdateProgress())
+                      .AddTo(_loadDisposable);
         }
     }
 
-    public void UpdateLoadingTip(string progressTip) => OnUpdateLoadingTip?.Invoke(progressTip);
+    void TryCreateUnloadDisposable()
+    {
+        if (_unloadDisposable.Count == 0)
+        {
+            // Start observing progress updates at regular intervals until all unloads are finished
+            Observable.Interval(_delayTimeSpan)
+                      .TakeUntil(_ => CheckUnloadsFinished())
+                      .Subscribe(_ => UpdateProgress())
+                      .AddTo(_unloadDisposable);
+        }
+    }
+
+    void UpdateProgress()
+    {
+        UpdateLoadingProgress();
+        UpdateUnloadingProgress();
+        _progress.Value = (_loadsProgress + _unloadsProgress) / 2;
+    }
+
+    void UpdateLoadingProgress()
+    {
+        if (_loadingTasks.Count > 0)
+            _loadsProgress = _loadingTasks.Average(progress => progress.GetAvgProgress());
+        else
+            _loadsProgress = 0;
+    }
+
+    void UpdateUnloadingProgress()
+    {
+        if (_unloadingTasks.Count > 0)
+            _unloadsProgress = _unloadingTasks.Select(task => task.GetAwaiter().IsCompleted ? 1 : 0).Average(progress => (float)progress);
+        else
+            _unloadsProgress = 1;
+    }
+
+    public bool CheckLoadsFinished() => Mathf.Approximately(_loadsProgress, 1);
+
+    public bool CheckUnloadsFinished() => _unloadingTasks.Count <= 0 || Mathf.Approximately(_unloadsProgress, 1);
 
 #endregion
 }
