@@ -15,15 +15,15 @@ public interface IProgressTrackingService
     void ResetProgress();
 
     /// <summary>
-    /// Resister <b>SceneLoadProgress</b> to update total loading progress.
+    /// Register scene progress to update total loading progress.
     /// </summary>
-    void RegisterLoadingProgress(params SceneLoadProgress[] sceneLoadProgress);
+    void RegisterLoads(params SceneLoadProgress[] sceneLoadProgress);
 
     /// <summary>
-    /// Register unload tasks and start track till all tasks are complete<br/>
-    /// To check if unloads are finished, use <b><see cref="UnloadsFinished"/></b> field.
+    /// Register unload tasks and track them until completion.
+    /// Use <see cref="CheckUnloadsFinished"/> to check whether all unloads are done.
     /// </summary>
-    void RegisterUnloadProcesses(params UniTask[] unloadingTasks);
+    void RegisterUnloads(params UniTask[] unloadingTasks);
 
     /// <summary>
     /// Update the tip on loading screen. (f.e. "Loading level 1", "Loading assets", etc.)

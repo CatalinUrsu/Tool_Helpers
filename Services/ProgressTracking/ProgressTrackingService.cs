@@ -47,7 +47,7 @@ public class ProgressTrackingService : IProgressTrackingService
         _progressTip.Value = string.Empty;
     }
 
-    public void RegisterLoadingProgress(params SceneLoadProgress[] sceneLoadProgress)
+    public void RegisterLoads(params SceneLoadProgress[] sceneLoadProgress)
     {
         _loadingTasks.AddRange(sceneLoadProgress);
 
@@ -55,7 +55,7 @@ public class ProgressTrackingService : IProgressTrackingService
         TryCreateLoadDisposable();
     }
 
-    public void RegisterUnloadProcesses(params UniTask[] unloadingTasks)
+    public void RegisterUnloads(params UniTask[] unloadingTasks)
     {
         // Check if the provided unloading tasks are null or empty
         if (unloadingTasks == null || unloadingTasks.Length == 0)

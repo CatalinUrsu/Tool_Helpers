@@ -23,10 +23,9 @@ public class SceneLifecycleService: ISceneLifecycleService
         var sceneLoadResult = new SceneLoadResult();
         T entryPoint = null;
 
-        _progressTrackingService.RegisterLoadingProgress(sceneLoadResult.SceneLoadProgress);
+        _progressTrackingService.RegisterLoads(sceneLoadResult.SceneLoadProgress);
         await UniTask.WhenAll(LoadAndInit(), WaitUnloadingTask());
 
-        sceneLoadResult.SceneLoadProgress.SetupProgress = 1;
         return entryPoint;
 
         async UniTask LoadAndInit()
@@ -36,6 +35,7 @@ public class SceneLifecycleService: ISceneLifecycleService
             // Scene registers its entry point while loading (see EntryPointRegistry)
             entryPoint = _entryPointRegistry.Get<T>();
             await entryPoint.Init(_progressTrackingService, sceneLoadResult.SceneLoadProgress);
+            sceneLoadResult.SceneLoadProgress.SetupProgress = 1;
         }
 
         UniTask WaitUnloadingTask() => UniTask.WaitUntil(() => _progressTrackingService.CheckUnloadsFinished());
@@ -49,7 +49,7 @@ public class SceneLifecycleService: ISceneLifecycleService
         var unloadSceneTask = _sceneLoaderService.UnloadScene(sceneName)
                                                  .ContinueWith(UnloadUnusedResources);
 
-        _progressTrackingService.RegisterUnloadProcesses(unloadSceneTask);
+        _progressTrackingService.RegisterUnloads(unloadSceneTask);
     }
 
     static UniTask UnloadUnusedResources() => Resources.UnloadUnusedAssets().ToUniTask();

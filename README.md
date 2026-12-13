@@ -334,7 +334,7 @@ and Addressables.
 
 > **Note:**</br>
 > The same API supports both <b>Buildin</b> and <b>Addressable</b> scenes (Load/Cache/Unload)</br>
-> Progress can be tracked through [IServiceProgressTracking](Services/ProgressTracking/Interfaces/IProgressTrackingService.cs)
+> Progress can be tracked through [IProgressTrackingService](Services/ProgressTracking/Interfaces/IProgressTrackingService.cs)
 
 ## Features
 
@@ -350,13 +350,12 @@ and Addressables.
 (Recomended to use via [ISceneLoaderService](Services/SceneLoad/Interfaces/ISceneLoaderService.cs))
 - [SceneLoadParams](Services/SceneLoad/SceneLoadInfo/SceneLoadParams.cs) - Store configurations for scene loading (using Builder pattern)
 - [SceneLoadResult](Services/SceneLoad/SceneLoadInfo/SceneLoadResult.cs) - Store <b>Loaded Scene</b> and <b>[SceneLoadProgress](Services/SceneLoad/SceneLoadInfo/SceneLoadProgress.cs)</b> (Can be used for [ProgressTrackingService](Services/ProgressTracking/ProgressTrackingService.cs))
-- [ProgressTrackingService](Services/ProgressTracking/ProgressTrackingService.cs) — Aggregates progress from registered loading operations.
+- [ProgressTrackingService](Services/ProgressTracking/ProgressTrackingService.cs) - Aggregates progress from registered loads and unloads. Subscribe to the R3 properties `Progress` and `ProgressTip` for loading UI. Call `ResetProgress()` before each transition, then register loads with `RegisterLoads(...)` and unload tasks with `RegisterUnloads(...)`. Use `CheckLoadsFinished()` and `CheckUnloadsFinished()` to query completion.
 
 ## Example
 
 ```csharp
 readonly ISceneLoaderService _sceneLoaderService;
-readonly ISplashScreenService _splashScreenService;
 readonly IProgressTrackingService _progressTrackingService;
 
 async UniTask LoadNeededScenes()
@@ -376,7 +375,7 @@ async UniTask LoadNeededScenes()
                               .SetIsAddressable(true)
                               .SetTip("Load Menu Scene")
                               .Build();
-    var gameSceneLoadParams = new SceneLoadParams.Builder(menuSceneName)
+    var gameSceneLoadParams = new SceneLoadParams.Builder(gameSceneName)
                               .SetIsAddressable(true)
                               .SetActiveOnLoad(true)
                               .SetTip("Load Game Scene")
@@ -385,17 +384,17 @@ async UniTask LoadNeededScenes()
     //Take SceneLoadProgress from all SceneLoadResults
     var scenesLoadProgress = sceneLoadResults.Values.Select(result => result.SceneLoadProgress).ToArray();
 
-    // Get tasks of scene loading, give sceneLoadResult for each 
+    _progressTrackingService.ResetProgress();
+    _progressTrackingService.RegisterLoads(scenesLoadProgress);
+
+    // Start loading each scene.
     var menuLoadTask = _sceneLoaderService.LoadScene(menuSceneLoadParams, sceneLoadResults[menuSceneName]);
     var gameLoadTask = _sceneLoaderService.LoadScene(gameSceneLoadParams, sceneLoadResults[gameSceneName]);
-
-    // Register sceneLoadProgress needed to track (can be used for loading bar)
-    _progressTrackingService.RegisterLoadingProgress(scenesLoadProgress);
 
     // Await all scenes loading
     await UniTask.WhenAll(gameLoadTask, menuLoadTask);
 
-    // Force the update of SetupProgress (can be use for object initialization, setup, assets loading ....) 
+    // This example has no separate setup step. SceneLifecycleService marks setup complete after Init.
     foreach (var sceneLoadResult in sceneLoadResults)
         sceneLoadResult.Value.SceneLoadProgress.SetupProgress = 1;
 }
