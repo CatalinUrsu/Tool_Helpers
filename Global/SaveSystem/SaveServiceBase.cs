@@ -18,7 +18,7 @@ namespace Helpers
 /// • UTF-8 encoding.
 /// • System.Text.Json serialization.
 /// </summary>
-public static class SaveSystem
+public class SaveServiceBase: ISaveService
 {
 #region Fields
 
@@ -30,7 +30,35 @@ public static class SaveSystem
 
 #region Public methods
 
-    public static void Save<T>(string filePath, T data, int version = 0)
+    public virtual void Flush() { }
+
+    /// <summary>
+    /// Deletes a save file and its backup.
+    /// </summary>
+    public void Delete(string filePath)
+    {
+        if (File.Exists(filePath))
+            File.Delete(filePath);
+
+        var backupPath = filePath + EXTENSION_BACKUP;
+
+        if (File.Exists(backupPath))
+            File.Delete(backupPath);
+    }
+
+    public void DeleteDirectory(string directory = "")
+    {
+        var saveFilePath = !string.IsNullOrEmpty(directory) ? directory : ConstSession.SAVES_FOLDER_PATH;
+
+        if (Directory.Exists(saveFilePath))
+            Directory.Delete(saveFilePath, true);
+    }
+
+#endregion
+
+#region Protected methods
+
+    protected void Save<T>(string filePath, T data, int version = 0)
     {
         if (data == null)
             throw new ArgumentNullException(nameof(data));
@@ -56,14 +84,14 @@ public static class SaveSystem
 
     /// <param name="version">Current save format version. Older files are passed to <paramref name="migrate"/> before deserialization.</param>
     /// <param name="migrate">Changes old JSON in place: (data, fileVersion).</param>
-    public static T LoadOrCreate<T>(string filePath, int version = 0, Action<JsonObject, int> migrate = null) where T : class, new() =>
+    protected T LoadOrCreate<T>(string filePath, int version = 0, Action<JsonObject, int> migrate = null) where T : class, new() =>
         TryLoad(filePath, version, migrate, out T loaded) ? loaded : new T();
 
     /// <summary>
     /// Attempts to load an object from disk.
     /// Returns false if the file is missing or corrupted.
     /// </summary>
-    public static bool TryLoad<T>(string filePath, int version, Action<JsonObject, int> migrate, out T value)
+    protected bool TryLoad<T>(string filePath, int version, Action<JsonObject, int> migrate, out T value)
     {
         value = default!;
 
@@ -72,28 +100,6 @@ public static class SaveSystem
 
         var backupPath = filePath + EXTENSION_BACKUP;
         return File.Exists(backupPath) && TryLoadInternal(backupPath, version, migrate, out value);
-    }
-
-    /// <summary>
-    /// Deletes a save file and its backup.
-    /// </summary>
-    public static void Delete(string filePath)
-    {
-        if (File.Exists(filePath))
-            File.Delete(filePath);
-
-        var backupPath = filePath + EXTENSION_BACKUP;
-
-        if (File.Exists(backupPath))
-            File.Delete(backupPath);
-    }
-
-    public static void DeleteDirectory(string directory = "")
-    {
-        var saveFilePath = !string.IsNullOrEmpty(directory) ? directory : ConstSession.SAVES_FOLDER_PATH;
-
-        if (Directory.Exists(saveFilePath))
-            Directory.Delete(saveFilePath, true);
     }
 
 #endregion

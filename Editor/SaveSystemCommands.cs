@@ -4,7 +4,7 @@ namespace Helpers.Editor
 {
 public class SaveSystemCommands
 {
-    [MenuItem("Tools/Helpers/ResetSaves", false, 2)]
-    public static void ResetSaves() => SaveSystem.DeleteDirectory();
+    // [MenuItem("Tools/Helpers/ResetSaves", false, 2)]
+    // public static void ResetSaves() => SaveServiceBase.DeleteDirectory();
 }
 }
