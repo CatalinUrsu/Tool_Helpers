@@ -3,9 +3,11 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 
-namespace Helpers
+namespace Helpers.Services
 {
 /// <summary>
 /// Provides reliable save/load operations using JSON serialization.
@@ -18,18 +20,27 @@ namespace Helpers
 /// • UTF-8 encoding.
 /// • System.Text.Json serialization.
 /// </summary>
-public class SaveServiceBase: ISaveService
+public class SaveServiceBase<TMetadataDetails>: ISaveService<TMetadataDetails> where TMetadataDetails : struct
 {
 #region Fields
+
+    public IReadOnlyCollection<SaveSlotMetadata<TMetadataDetails>> Slots => Catalog.Slots;
+    public int? ActiveSlotNumber { get; protected set; }
+    public bool HasFreeSlot => Catalog.HasFreeSlot;
 
     static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
     static readonly byte[] HMAC_KEY = CreateHmacKey();
     const string EXTENSION_TEMP = ".tmp";
     const string EXTENSION_BACKUP = ".bak";
+    const string SLOT_FILE_FORMAT = "save_{0}.json";
+
+    protected readonly SaveSlotCatalog<TMetadataDetails> Catalog;
 
 #endregion
 
 #region Public methods
+
+    protected SaveServiceBase(int slotLimit = 10) => Catalog = new SaveSlotCatalog<TMetadataDetails>(slotLimit);
 
     public virtual void Flush() { }
 
@@ -49,10 +60,117 @@ public class SaveServiceBase: ISaveService
 
     public void DeleteDirectory(string directory = "")
     {
-        var saveFilePath = !string.IsNullOrEmpty(directory) ? directory : ConstSession.SAVES_FOLDER_PATH;
+        var saveFilePath = !string.IsNullOrEmpty(directory) ? directory : ConstSaveService.SAVES_FOLDER_PATH;
 
         if (Directory.Exists(saveFilePath))
             Directory.Delete(saveFilePath, true);
+    }
+
+    public int CreateNewSlot<TData>(TData data, int version, string name = "")
+    {
+        if (!HasFreeSlot)
+            throw new InvalidOperationException("No free save slot.");
+
+        var number = Catalog.GetFirstFreeNumber();
+        if (string.IsNullOrEmpty(name))
+            name = $"Save {number}";
+
+        ActiveSlotNumber = number;
+        SaveSlot(number, version, name, data, new TMetadataDetails());
+        return number;
+    }
+
+    public bool SaveSlot<TData>(int number, int version, string name, TData data, TMetadataDetails metadataDetails)
+    {
+        if (number < 1 )
+            return false;
+
+        var slotNumberLimit = Catalog.Limit;
+
+        if (number > slotNumberLimit)
+            return false;
+
+        var now = DateTime.UtcNow;
+        var slotMetadata = new SaveSlotMetadata<TMetadataDetails>(number, name, now, metadataDetails);
+        var slot = new SaveSlot<TData,TMetadataDetails>
+        {
+            Data = data,
+            Metadata = slotMetadata
+        };
+
+        Save(GetSaveSlotPath(number), slot, version);
+
+        ActiveSlotNumber = number;
+        Catalog.Set(slotMetadata);
+        return true;
+    }
+
+    public bool LoadSlot<TData>(int number, int version, out TData data)
+    {
+        data = default;
+        var slotPath = GetSaveSlotPath(number);
+
+        if (!TryLoad(slotPath, version, null, out SaveSlot<TData, TMetadataDetails> slot))
+            return false;
+
+        data = slot.Data;
+        ActiveSlotNumber = number;
+        return true;
+    }
+
+    public bool DeleteSlot(int number)
+    {
+        if (!Catalog.TryGet(number, out _))
+            return false;
+
+        Delete(GetSaveSlotPath(number));
+        Catalog.Remove(number);
+
+        if (ActiveSlotNumber == number)
+            ActiveSlotNumber = null;
+
+        return true;
+    }
+
+    public int? GetOldestSlotNumber() =>
+        Catalog.Count == 0 ? null : Catalog.GetOldest().Number;
+
+    // public void RefreshSlots<TSaveData>(int version, Func<int, string, DateTime, SaveSlotMetadata<TMetadataDetails>> metadataFactory)
+    // {
+    //     var directory = ConstSaveService.SAVES_FOLDER_PATH;
+    //
+    //     if (!Directory.Exists(directory))
+    //         return;
+    //
+    //     var slotsPaths = Directory.GetFiles(directory, "save_*.json");
+    //
+    //     foreach (var path in slotsPaths)
+    //     {
+    //         if (!IsSlotValid<TSaveData>(path, version, out var slot))
+    //             continue;
+    //
+    //         Catalog.Set(metadataFactory(slot.Metadata.Number,
+    //                                     slot.Metadata.Name,
+    //                                     slot.Metadata.UpdatedAt));
+    //     }
+    // }
+
+    public void RefreshSlots<TSaveData>(int version)
+    {
+        var directory = ConstSaveService.SAVES_FOLDER_PATH;
+
+        if (!Directory.Exists(directory))
+            return;
+
+        var slotsPaths = Directory.GetFiles(directory, "save_*.json");
+
+        foreach (var path in slotsPaths)
+        {
+            if (!IsSlotValid<TSaveData>(path, version, out var slot))
+                continue;
+
+            Catalog.Set(slot.Metadata);
+        }
     }
 
 #endregion
@@ -151,6 +269,8 @@ public class SaveServiceBase: ISaveService
         }
     }
 
+    static string GetSaveSlotPath(int number) => Path.Combine(ConstSaveService.SAVES_FOLDER_PATH, string.Format(SLOT_FILE_FORMAT, number));
+
     /// <summary>
     /// Computes the HMAC-SHA256 of compact JSON of the node: does not depend on C# type or file indentation.
     /// </summary>
@@ -172,6 +292,22 @@ public class SaveServiceBase: ISaveService
 
         using var sha256 = SHA256.Create();
         return sha256.ComputeHash(salt);
+    }
+
+    bool IsSlotValid<TSaveData>(string path, int version, out SaveSlot<TSaveData, TMetadataDetails> slot)
+    {
+        var match = Regex.Match(Path.GetFileNameWithoutExtension(path), @"^save_(\d+)$");
+        slot = null;
+
+        if (!match.Success)
+            return false;
+
+        var number = int.Parse(match.Groups[1].Value);
+
+        if (number < 1 || number > Catalog.Limit)
+            return false;
+
+        return TryLoad(path, version, null, out slot);
     }
 
 #endregion
