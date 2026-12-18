@@ -13,7 +13,7 @@ namespace Helpers
 /// Features:
 /// • Atomic file replacement.
 /// • Automatic backup creation.
-/// • Save integrity verification (SHA256 of the JSON written to disk, so new fields in the type do not break old saves).
+/// • Save integrity verification (HMAC-SHA256 of the JSON written to disk, so new fields in the type do not break old saves).
 /// • Save version + migrate callback for format changes.
 /// • UTF-8 encoding.
 /// • System.Text.Json serialization.
@@ -23,6 +23,7 @@ public class SaveServiceBase: ISaveService
 #region Fields
 
     static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
+    static readonly byte[] HMAC_KEY = CreateHmacKey();
     const string EXTENSION_TEMP = ".tmp";
     const string EXTENSION_BACKUP = ".bak";
 
@@ -151,13 +152,26 @@ public class SaveServiceBase: ISaveService
     }
 
     /// <summary>
-    /// Computes the SHA256 hash of compact JSON of the node: does not depend on C# type or file indentation.
+    /// Computes the HMAC-SHA256 of compact JSON of the node: does not depend on C# type or file indentation.
     /// </summary>
     static string ComputeHash(JsonNode node)
     {
-        using var sha256 = SHA256.Create();
-        var hash = sha256.ComputeHash(Encoding.UTF8.GetBytes(node.ToJsonString()));
+        using var hmac = new HMACSHA256(HMAC_KEY);
+        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(node.ToJsonString()));
         return BitConverter.ToString(hash).Replace("-", string.Empty);
+    }
+
+    static byte[] CreateHmacKey()
+    {
+        var salt = new byte[]
+        {
+            0x46, 0x6F, 0x72, 0x67, 0x65, 0x68, 0x6F, 0x6C, 0x64,
+            0x53, 0x61, 0x76, 0x65, 0x53, 0x79, 0x73, 0x74, 0x65, 0x6D,
+            0x4C, 0x69, 0x67, 0x68, 0x74, 0x57, 0x65, 0x69, 0x67, 0x68, 0x74
+        };
+
+        using var sha256 = SHA256.Create();
+        return sha256.ComputeHash(salt);
     }
 
 #endregion
