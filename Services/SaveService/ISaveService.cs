@@ -40,6 +40,9 @@ public interface ISaveService<TMetadataDetails> where TMetadataDetails : struct
 
     void Delete(string filePath);
 
+    /// <summary>
+    /// Deletes all slot files and their backups, clears the catalog and resets the active slot.
+    /// </summary>
     void DeleteAllSaves();
 }
 }

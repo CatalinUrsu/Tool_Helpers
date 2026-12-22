@@ -21,7 +21,7 @@ public static class SaveServiceTool
 
     public static bool SlotFileExists(string path) => File.Exists(path) || File.Exists(path + ConstSaveService.EXTENSION_BACKUP);
 
-    public static bool TryLoadSaveSlot<T>(string filePath, int version, Action<JsonObject, int> migrate, out T value)
+    public static bool TryLoadSaveFile<T>(string filePath, int version, Action<JsonObject, int> migrate, out T value)
     {
         value = default!;
 

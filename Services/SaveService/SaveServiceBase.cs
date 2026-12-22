@@ -156,8 +156,20 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
 
     public void DeleteAllSaves()
     {
-        if (Directory.Exists(ConstSaveService.SAVES_FOLDER_PATH))
-            Directory.Delete(ConstSaveService.SAVES_FOLDER_PATH, true);
+        // Delete all slot files and their backups in the slots directory.
+        if (Directory.Exists(_slotsDirectory))
+        {
+            foreach (var path in Directory.EnumerateFiles(_slotsDirectory))
+            {
+                if (path.EndsWith(ConstSaveService.EXTENSION_JSON, StringComparison.OrdinalIgnoreCase) ||
+                    path.EndsWith(ConstSaveService.EXTENSION_JSON + ConstSaveService.EXTENSION_BACKUP, StringComparison.OrdinalIgnoreCase))
+                    File.Delete(path);
+            }
+        }
+
+        // Clear the catalog and reset the active slot name.
+        Catalog.Clear();
+        ActiveSlotName = null;
     }
 
 #endregion
@@ -172,29 +184,18 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
         TryLoad(filePath, version, migrate, out T loaded) ? loaded : new T();
 
     /// <summary>
-    /// Attempts to load an object from disk.
-    /// Returns false if the file is missing or corrupted.
+    /// Loads the main file or falls back to its .bak copy. Returns false if neither can be loaded.
     /// </summary>
+    /// <typeparam name="T">The type to deserialize from JSON, such as settings data or a save slot.</typeparam>
     protected bool TryLoad<T>(string filePath, int version, Action<JsonObject, int> migrate, out T value)
     {
         value = default!;
 
-        if (SaveServiceTool.TryLoadSaveSlot(filePath, version, migrate, out value))
+        if (SaveServiceTool.TryLoadSaveFile(filePath, version, migrate, out value))
             return true;
 
         var backupPath = filePath + ConstSaveService.EXTENSION_BACKUP;
-        return SaveServiceTool.TryLoadSaveSlot(backupPath, version, migrate, out value);
-    }
-
-    protected bool TryLoad<TSaveData>(string filePath, int version, Action<JsonObject, int> migrate, out SaveSlot<TSaveData, TMetadataDetails> value)
-    {
-        value = null!;
-
-        if (SaveServiceTool.TryLoadSaveSlot(filePath, version, migrate, out value))
-            return true;
-
-        var backupPath = filePath + ConstSaveService.EXTENSION_BACKUP;
-        return SaveServiceTool.TryLoadSaveSlot(backupPath, version, migrate, out value);
+        return SaveServiceTool.TryLoadSaveFile(backupPath, version, migrate, out value);
     }
 
 #endregion
