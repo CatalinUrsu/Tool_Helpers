@@ -1,9 +1,13 @@
 using UnityEngine;
 
-namespace Helpers
+namespace Helpers.Services
 {
 public static class ConstSaveService
 {
     public static readonly string SAVES_FOLDER_PATH = Application.persistentDataPath + "/saves";
+    public static readonly string SLOTS_FOLDER_PATH = SAVES_FOLDER_PATH + "/slots";
+    public static readonly string EXTENSION_TEMP = ".tmp";
+    public static readonly string EXTENSION_BACKUP = ".bak";
+    public static readonly string EXTENSION_JSON = ".json";
 }
 }

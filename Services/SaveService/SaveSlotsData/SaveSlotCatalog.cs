@@ -12,9 +12,9 @@ public class SaveSlotCatalog<TMetadataDetails> where TMetadataDetails: struct
     public int Limit { get; }
     public int Count => _slots.Count;
     public bool HasFreeSlot => Count < Limit;
-    public IReadOnlyCollection<SaveSlotMetadata<TMetadataDetails>> Slots => _slots.Values.OrderBy(slot => slot.Number).ToArray();
+    public IReadOnlyDictionary<string, SlotMetadata<TMetadataDetails>> Slots => new Dictionary<string, SlotMetadata<TMetadataDetails>>(_slots, StringComparer.OrdinalIgnoreCase);
 
-    readonly Dictionary<int, SaveSlotMetadata<TMetadataDetails>> _slots = new();
+    readonly Dictionary<string, SlotMetadata<TMetadataDetails>> _slots = new(StringComparer.OrdinalIgnoreCase);
     const int MAX_SLOTS_LIMIT = 20;
 
 #endregion
@@ -29,32 +29,14 @@ public class SaveSlotCatalog<TMetadataDetails> where TMetadataDetails: struct
         Limit = Math.Clamp(limit, 1, MAX_SLOTS_LIMIT);
     }
 
-    public void Set(SaveSlotMetadata<TMetadataDetails> metadata) => _slots[metadata.Number] = metadata;
-    public bool Remove(int number) => _slots.Remove(number);
-    public bool TryGet(int number, out SaveSlotMetadata<TMetadataDetails> metadata) => _slots.TryGetValue(number, out metadata);
+    public void Set(string name, SlotMetadata<TMetadataDetails> metadata) => _slots[name] = metadata;
+    public bool Remove(string name) => _slots.Remove(name);
+    public void Clear() => _slots.Clear();
 
-    public int GetFirstFreeNumber()
-    {
-        if (!HasFreeSlot)
-            throw new InvalidOperationException("No free save slot.");
-
-        for (var number = 1; number <= Limit; number++)
-            if (!_slots.ContainsKey(number))
-                return number;
-
-        throw new InvalidOperationException("No free save slot.");
-    }
-
-    public SaveSlotMetadata<TMetadataDetails> GetOldest()
-    {
-        if (Count == 0)
-            throw new InvalidOperationException("No save slots.");
-
-        return _slots.Values
-                     .OrderBy(slot => slot.UpdatedAt)
-                     .ThenBy(slot => slot.Number)
-                     .First();
-    }
+    public string GetOldestName() => _slots.OrderBy(slot => slot.Value.UpdatedAt)
+                                           .ThenBy(slot => slot.Key, StringComparer.OrdinalIgnoreCase)
+                                           .Select(slot => slot.Key)
+                                           .FirstOrDefault();
 
 #endregion
 }

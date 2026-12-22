@@ -3,9 +3,9 @@ using System;
 namespace Helpers
 {
 [Serializable]
-public class SaveSlot<TData, TMetadataDetails> where TMetadataDetails : struct
+public class SaveSlot<TSlotSaveData, TMetadataDetails> where TMetadataDetails : struct
 {
-    public TData Data;
-    public SaveSlotMetadata<TMetadataDetails> Metadata;
+    public TSlotSaveData Data;
+    public SlotMetadata<TMetadataDetails> Metadata;
 }
 }
