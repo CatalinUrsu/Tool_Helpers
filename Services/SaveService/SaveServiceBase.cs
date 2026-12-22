@@ -16,7 +16,7 @@ namespace Helpers.Services
 /// • UTF-8 encoding.
 /// • System.Text.Json serialization.
 /// </summary>
-public abstract class SaveServiceBase<TMetadataDetails>: ISaveService<TMetadataDetails> where TMetadataDetails : struct
+public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadataDetails> where TMetadataDetails : struct
 {
 #region Fields
 
@@ -43,6 +43,7 @@ public abstract class SaveServiceBase<TMetadataDetails>: ISaveService<TMetadataD
     public virtual SlotCreationResult CreateNewSlot<TSaveData>(TSaveData data, TMetadataDetails details, int version, string defaultName, string name = null)
     {
         var slotName = name ?? defaultName;
+
         if (!SaveServiceTool.IsValidSlotName(slotName))
             return SlotCreationResult.InvalidName;
 
@@ -52,11 +53,18 @@ public abstract class SaveServiceBase<TMetadataDetails>: ISaveService<TMetadataD
         if (!HasFreeSlot)
             return SlotCreationResult.LimitReached;
 
-        for (var suffix = 2; name == null && SaveServiceTool.SlotFileExists(SaveServiceTool.GetSaveSlotPath(_slotsDirectory, slotName)); suffix++)
+        // Add a suffix to a default name if a save already uses it (e.g. "2023_01_01_12-00", "2023_01_01_12-00 (2)", "2023_01_01_12-00 (3)", etc.).
+        if (name == null)
         {
-            slotName = $"{defaultName} ({suffix})";
-            if (!SaveServiceTool.IsValidSlotName(slotName))
-                return SlotCreationResult.InvalidName;
+            var suffix = 2;
+            while (SaveServiceTool.SlotFileExists(SaveServiceTool.GetSaveSlotPath(_slotsDirectory, slotName)))
+            {
+                slotName = $"{defaultName} ({suffix})";
+                if (!SaveServiceTool.IsValidSlotName(slotName))
+                    return SlotCreationResult.InvalidName;
+
+                suffix++;
+            }
         }
 
         WriteSlot(slotName, version, data, details, replaceExisting: false);
@@ -116,6 +124,25 @@ public abstract class SaveServiceBase<TMetadataDetails>: ISaveService<TMetadataD
 
     public abstract void Flush();
 
+    public bool DeleteSlot(string name)
+    {
+        if (!SaveServiceTool.IsValidSlotName(name))
+            return false;
+
+        var saveSlotPath = SaveServiceTool.GetSaveSlotPath(_slotsDirectory, name);
+
+        if (!SaveServiceTool.SlotFileExists(saveSlotPath))
+            return false;
+
+        Delete(saveSlotPath);
+        Catalog.Remove(name);
+
+        if (string.Equals(ActiveSlotName, name, StringComparison.OrdinalIgnoreCase))
+            ActiveSlotName = null;
+
+        return true;
+    }
+
     public void Delete(string filePath)
     {
         if (File.Exists(filePath))
@@ -127,26 +154,10 @@ public abstract class SaveServiceBase<TMetadataDetails>: ISaveService<TMetadataD
             File.Delete(backupPath);
     }
 
-    public void DeleteDirectory(string directory = "")
+    public void DeleteAllSaves()
     {
-        var saveFilePath = !string.IsNullOrEmpty(directory) ? directory : ConstSaveService.SAVES_FOLDER_PATH;
-
-        if (Directory.Exists(saveFilePath))
-            Directory.Delete(saveFilePath, true);
-    }
-
-    public bool DeleteSlot(string name)
-    {
-        if (!SaveServiceTool.IsValidSlotName(name) || !SaveServiceTool.SlotFileExists(SaveServiceTool.GetSaveSlotPath(_slotsDirectory, name)))
-            return false;
-
-        Delete(SaveServiceTool.GetSaveSlotPath(_slotsDirectory, name));
-        Catalog.Remove(name);
-
-        if (string.Equals(ActiveSlotName, name, StringComparison.OrdinalIgnoreCase))
-            ActiveSlotName = null;
-
-        return true;
+        if (Directory.Exists(ConstSaveService.SAVES_FOLDER_PATH))
+            Directory.Delete(ConstSaveService.SAVES_FOLDER_PATH, true);
     }
 
 #endregion
@@ -197,7 +208,8 @@ public abstract class SaveServiceBase<TMetadataDetails>: ISaveService<TMetadataD
 
         var metadata = new SlotMetadata<TMetadataDetails>(DateTime.UtcNow, details);
         var slot = new SaveSlot<TSaveData, TMetadataDetails> { Data = data, Metadata = metadata };
-        SaveServiceTool.WriteSave(SaveServiceTool.GetSaveSlotPath(_slotsDirectory, name), slot, version, replaceExisting);
+        var slotPath = SaveServiceTool.GetSaveSlotPath(_slotsDirectory, name);
+        SaveServiceTool.WriteSave(slotPath, slot, version, replaceExisting);
 
         Catalog.Set(name, metadata);
         ActiveSlotName = name;

@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Security.Cryptography;
+using UnityEngine;
 
 namespace Helpers.Services
 {
@@ -16,21 +17,7 @@ public static class SaveServiceTool
 
 #endregion
 
-    public static JsonSerializerOptions CreateJsonOptions() => new()
-    {
-        WriteIndented = true,
-        IncludeFields = true,
-        IgnoreReadOnlyProperties = true,
-        Converters = { new ReactivePropertyJsonConverterFactory() }
-    };
-
-    public static void EnsureSaveDirectoryExists(string filePath)
-    {
-        var directory = Path.GetDirectoryName(filePath);
-
-        if (!string.IsNullOrEmpty(directory))
-            Directory.CreateDirectory(directory);
-    }
+#region Public methods
 
     public static bool SlotFileExists(string path) => File.Exists(path) || File.Exists(path + ConstSaveService.EXTENSION_BACKUP);
 
@@ -61,11 +48,19 @@ public static class SaveServiceTool
         }
         catch (Exception ex)
         {
-            UnityEngine.Debug.LogWarning($"SaveSystem: Failed to load data from {filePath}. {ex.GetType().Name}: {ex.Message}");
+            Debug.LogWarning($"SaveSystem: Failed to load data from {filePath}. {ex.GetType().Name}: {ex.Message}");
             return false;
         }
     }
 
+    /// <summary>
+    /// Writes a save file to disk with the given data and version.<br/>
+    /// Writes to a temporary file before moving it into place.
+    /// </summary>
+    /// <param name="replaceExisting">
+    /// :<br/><b>True</b> to allow replacing an existing save and keep its previous version as a backup.
+    /// <br/><b>False</b> when creating a new slot so a file that appears after the name check stays intact.
+    /// </param>
     public static void WriteSave<T>(string filePath, T data, int version, bool replaceExisting)
     {
         if (data == null)
@@ -73,6 +68,7 @@ public static class SaveServiceTool
 
         EnsureSaveDirectoryExists(filePath);
 
+        // Serialize the data to JSON and compute its hash for integrity verification.
         var dataNode = JsonSerializer.SerializeToNode(data, JsonOptions)!;
         var container = new JsonObject
         {
@@ -81,10 +77,12 @@ public static class SaveServiceTool
             ["Data"] = dataNode
         };
 
+        // Write the JSON to a temporary file, then atomically replace the existing save file while preserving a backup.
         var tempPath = filePath + ConstSaveService.EXTENSION_TEMP;
         File.WriteAllText(tempPath, container.ToJsonString(JsonOptions), Encoding.UTF8);
 
-        if (replaceExisting && File.Exists(filePath)) // Atomically replaces the existing save while preserving a backup.
+        // If replacing an existing file, create a backup of the original before replacing it.
+        if (replaceExisting && File.Exists(filePath))
             File.Replace(tempPath, filePath, filePath + ConstSaveService.EXTENSION_BACKUP);
         else
             File.Move(tempPath, filePath);
@@ -114,17 +112,39 @@ public static class SaveServiceTool
 
     public static string GetSaveSlotPath(string slotsDirectory, string name) => Path.Combine(slotsDirectory, name + ConstSaveService.EXTENSION_JSON);
 
+#endregion
+
+#region Private methods
+
     /// <summary>
-    /// Computes the HMAC-SHA256 of compact JSON of the node: does not depend on C# type or file indentation.
+    /// Creates JSON serialization options for saving and loading data.<br/>
+    /// The options include indentation, field inclusion, and a custom converter for reactive properties.
     /// </summary>
-    static string ComputeHash(JsonNode node)
+    static JsonSerializerOptions CreateJsonOptions() => new()
     {
-        using var hmac = new HMACSHA256(HMAC_KEY);
-        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(node.ToJsonString()));
-        return BitConverter.ToString(hash).Replace("-", string.Empty);
+        WriteIndented = true,
+        IncludeFields = true,
+        IgnoreReadOnlyProperties = true,
+        Converters = { new ReactivePropertyJsonConverterFactory() }
+    };
+
+    /// <summary>
+    /// Ensures that the directory for the given file path exists, creating it if necessary.
+    /// </summary>
+    /// <param name="filePath">The file path for which to ensure the directory exists.</param>
+    static void EnsureSaveDirectoryExists(string filePath)
+    {
+        var directory = Path.GetDirectoryName(filePath);
+
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
     }
 
-    public static byte[] CreateHmacKey()
+    /// <summary>
+    /// Creates a static HMAC key for verifying save file integrity. The key is derived from a hardcoded salt and hashed using SHA256.
+    /// </summary>
+    /// <returns></returns>
+    static byte[] CreateHmacKey()
     {
         var salt = new byte[]
         {
@@ -136,5 +156,17 @@ public static class SaveServiceTool
         using var sha256 = SHA256.Create();
         return sha256.ComputeHash(salt);
     }
+
+    /// <summary>
+    /// Computes the HMAC-SHA256 of compact JSON of the node: does not depend on C# type or file indentation.
+    /// </summary>
+    static string ComputeHash(JsonNode node)
+    {
+        using var hmac = new HMACSHA256(HMAC_KEY);
+        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(node.ToJsonString()));
+        return BitConverter.ToString(hash).Replace("-", string.Empty);
+    }
+
+#endregion
 }
 }

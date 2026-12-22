@@ -36,10 +36,10 @@ public interface ISaveService<TMetadataDetails> where TMetadataDetails : struct
 
     void Flush();
 
+    bool DeleteSlot(string name);
+
     void Delete(string filePath);
 
-    void DeleteDirectory(string directory = "");
-
-    bool DeleteSlot(string name);
+    void DeleteAllSaves();
 }
 }
