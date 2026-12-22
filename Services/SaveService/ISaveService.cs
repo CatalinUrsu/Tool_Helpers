@@ -14,6 +14,7 @@ public interface ISaveService<TMetadataDetails> where TMetadataDetails : struct
 {
     IReadOnlyDictionary<string, SlotMetadata<TMetadataDetails>> Slots { get; }
     string ActiveSlotName { get; }
+    int SlotLimit { get; }
     bool HasFreeSlot { get; }
 
     /// <summary>

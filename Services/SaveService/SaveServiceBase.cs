@@ -22,6 +22,7 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
 
     public IReadOnlyDictionary<string, SlotMetadata<TMetadataDetails>> Slots => Catalog.Slots;
     public string ActiveSlotName { get; private set; }
+    public int SlotLimit => Catalog.Limit;
     public bool HasFreeSlot => Catalog.HasFreeSlot;
 
     protected readonly SaveSlotCatalog<TMetadataDetails> Catalog;
