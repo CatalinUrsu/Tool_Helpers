@@ -383,7 +383,7 @@ The [save service](Services/SaveService/SaveServiceBase.cs) stores game progress
 
 ## Set up a game service
 
-Reference `Helpers.Services` in your assembly definition. Create one service at startup or register it in DI as `ISaveService<PlayerSlotDetails>`.
+Reference `Helpers.Services` in your assembly definition. Create one service at startup or register it in DI as `ISaveService<PlayerSlotDetails>`. Dispose the service when it is no longer needed to release catalog subscriptions.
 
 ```csharp
 using System;
@@ -450,12 +450,13 @@ Use public fields for JSON. For immutable metadata, use public read-only fields 
 
 | Action | How to use the service |
 | --- | --- |
-| Show slots | Call `Refresh()` on menu open to pick up external file changes, then display `Slots`. |
+| Show slots | Subscribe to `SlotCatalog.Slots`, then call `Refresh()` on menu open to pick up external file changes. Each snapshot contains `Name`, `UpdatedAt` and `Details`, newest first and then by name. |
 | Create a slot | `SaveAs()` adds ` (2)`, ` (3)` and so on when the default name is taken. `SaveAs(name)` requires a valid file name. On `NameInUse`, confirm before calling `OverwriteGame(name)`. |
-| Handle the limit | The default is 10 slots, configurable from 1 to 20. On `LimitReached`, use `GetOldestSlotName()` if you want to offer an overwrite. |
+| Handle the limit | The default is 10 slots, configurable from 1 to 20. Read it from `SlotCatalog.Limit`, e.g. for a `free / limit` counter. On `LimitReached`, use `GetOldestSlotName()` if you want to offer an overwrite. |
 | Load, save or delete | `TryLoadGame(name)` applies loaded progress. `Flush()` writes the active slot. `DeleteSlot(name)` removes one slot and its backup. |
 
 Successful slot operations update the catalog. `SaveAs()` writes current progress. For a new game, pass fresh progress to `CreateNewSlot()`.
+Refreshing publishes one complete snapshot; dispose each subscription when it is no longer needed.
 
 For settings, write with `SaveServiceTool.WriteSave()` and load with the protected `LoadOrCreate<T>()`. Its optional migration callback can update older JSON. Slot operations have no migration callback. In tests, pass a temporary `slotsDirectory` to the base constructor.
 

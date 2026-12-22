@@ -16,16 +16,14 @@ namespace Helpers.Services
 /// • UTF-8 encoding.
 /// • System.Text.Json serialization.
 /// </summary>
-public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadataDetails> where TMetadataDetails : struct
+public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadataDetails>, IDisposable where TMetadataDetails : struct
 {
 #region Fields
 
-    public IReadOnlyDictionary<string, SlotMetadata<TMetadataDetails>> Slots => Catalog.Slots;
+    public ISaveSlotCatalog<TMetadataDetails> SlotCatalog => _сatalog;
     public string ActiveSlotName { get; private set; }
-    public int SlotLimit => Catalog.Limit;
-    public bool HasFreeSlot => Catalog.HasFreeSlot;
 
-    protected readonly SaveSlotCatalog<TMetadataDetails> Catalog;
+    protected readonly SaveSlotCatalog<TMetadataDetails> _сatalog;
     readonly string _slotsDirectory;
 
 #endregion
@@ -35,10 +33,11 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
     protected SaveServiceBase(int slotLimit = 10) : this(ConstSaveService.SLOTS_FOLDER_PATH, slotLimit) { }
 
     // Allows tests to use a temporary directory instead of touching the player's saves.
+
     protected SaveServiceBase(string slotsDirectory, int slotLimit)
     {
         _slotsDirectory = Path.GetFullPath(slotsDirectory);
-        Catalog = new SaveSlotCatalog<TMetadataDetails>(slotLimit);
+        _сatalog = new SaveSlotCatalog<TMetadataDetails>(slotLimit);
     }
 
     public virtual SlotCreationResult CreateNewSlot<TSaveData>(TSaveData data, TMetadataDetails details, int version, string defaultName, string name = null)
@@ -51,7 +50,7 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
         if (name != null && SaveServiceTool.SlotFileExists(SaveServiceTool.GetSaveSlotPath(_slotsDirectory, name)))
             return SlotCreationResult.NameInUse;
 
-        if (!HasFreeSlot)
+        if (!_сatalog.HasFreeSlot)
             return SlotCreationResult.LimitReached;
 
         // Add a suffix to a default name if a save already uses it (e.g. "2023_01_01_12-00", "2023_01_01_12-00 (2)", "2023_01_01_12-00 (3)", etc.).
@@ -89,15 +88,18 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
 
         data = slot.Data;
         ActiveSlotName = name;
-        Catalog.Set(name, slot.Metadata);
+        _сatalog.Set(name, slot.Metadata);
         return true;
     }
 
     public void RefreshSlots<TSaveData>(int version)
     {
-        Catalog.Clear();
+        var slots = new List<SlotMetadata<TMetadataDetails>>();
         if (!Directory.Exists(_slotsDirectory))
+        {
+            _сatalog.ReplaceAll(slots);
             return;
+        }
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -117,11 +119,11 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
         foreach (var name in names)
         {
             if (SaveServiceTool.IsValidSlotName(name) && TryReadSlot<TSaveData>(name, version, out var slot))
-                Catalog.Set(name, slot.Metadata);
+                slots.Add(slot.Metadata.WithName(name));
         }
-    }
 
-    public string GetOldestSlotName() => Catalog.GetOldestName();
+        _сatalog.ReplaceAll(slots);
+    }
 
     public abstract void Flush();
 
@@ -136,10 +138,10 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
             return false;
 
         Delete(saveSlotPath);
-        Catalog.Remove(name);
-
         if (string.Equals(ActiveSlotName, name, StringComparison.OrdinalIgnoreCase))
             ActiveSlotName = null;
+
+        _сatalog.Remove(name);
 
         return true;
     }
@@ -169,9 +171,11 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
         }
 
         // Clear the catalog and reset the active slot name.
-        Catalog.Clear();
         ActiveSlotName = null;
+        _сatalog.Clear();
     }
+
+    public virtual void Dispose() => _сatalog.Dispose();
 
 #endregion
 
@@ -214,8 +218,8 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
         var slotPath = SaveServiceTool.GetSaveSlotPath(_slotsDirectory, name);
         SaveServiceTool.WriteSave(slotPath, slot, version, replaceExisting);
 
-        Catalog.Set(name, metadata);
         ActiveSlotName = name;
+        _сatalog.Set(name, metadata);
     }
 
     bool TryReadSlot<TSaveData>(string name, int version, out SaveSlot<TSaveData, TMetadataDetails> slot)

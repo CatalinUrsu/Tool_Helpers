@@ -1,6 +1,7 @@
+using System;
 using System.Collections.Generic;
 
-namespace Helpers
+namespace Helpers.Services
 {
 public enum SlotCreationResult
 {
@@ -10,12 +11,10 @@ public enum SlotCreationResult
     LimitReached
 }
 
-public interface ISaveService<TMetadataDetails> where TMetadataDetails : struct
+public interface ISaveService<TMetadataDetails> : IDisposable where TMetadataDetails : struct
 {
-    IReadOnlyDictionary<string, SlotMetadata<TMetadataDetails>> Slots { get; }
+    ISaveSlotCatalog<TMetadataDetails> SlotCatalog { get; }
     string ActiveSlotName { get; }
-    int SlotLimit { get; }
-    bool HasFreeSlot { get; }
 
     /// <summary>
     /// Creates a slot without replacing an existing file. Pass null for a unique name derived from <paramref name="defaultName"/>.
@@ -32,8 +31,6 @@ public interface ISaveService<TMetadataDetails> where TMetadataDetails : struct
     /// <param name="version">The current save format version.</param>
     /// <typeparam name="TSaveData">The type of the progress stored in a slot.</typeparam>
     void RefreshSlots<TSaveData>(int version);
-
-    string GetOldestSlotName();
 
     void Flush();
 

@@ -1,6 +1,6 @@
 using System;
 
-namespace Helpers
+namespace Helpers.Services
 {
 [Serializable]
 public class SaveSlot<TSlotSaveData, TMetadataDetails> where TMetadataDetails : struct
