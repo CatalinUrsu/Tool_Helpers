@@ -19,8 +19,22 @@ public static class SaveServiceTool
 
 #region Public methods
 
+    /// <summary>
+    /// Checks if a save slot file exists, considering both the main file and its backup.<br/>
+    /// </summary>
+    /// <param name="path">The path to the save slot file.</param>
+    /// <returns>True if the save slot file or its backup exists; otherwise, false.</returns>
     public static bool SlotFileExists(string path) => File.Exists(path) || File.Exists(path + ConstSaveService.EXTENSION_BACKUP);
 
+    /// <summary>
+    /// Attempts to load a save file from disk, verifying its integrity and migrating it if necessary.<br/>
+    /// </summary>
+    /// <param name="filePath">The path to the save file.</param>
+    /// <param name="version">The version of the save file format.</param>
+    /// <param name="migrate">An optional action to migrate old JSON data to the current version.</param>
+    /// <param name="value">The loaded value if successful; otherwise, the default value of T.</param>
+    /// <typeparam name="T">The type to deserialize from JSON, such as settings data or a save slot.</typeparam>
+    /// <returns>True if the save file was successfully loaded; otherwise, false.</returns>
     public static bool TryLoadSaveFile<T>(string filePath, int version, Action<JsonObject, int> migrate, out T value)
     {
         value = default!;

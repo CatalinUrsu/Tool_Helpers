@@ -176,10 +176,11 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
 
 #region Protected methods
 
-    protected void Save<T>(string filePath, T data, int version = 0) => SaveServiceTool.WriteSave(filePath, data, version, replaceExisting: true);
-
-    /// <param name="version">Current save format version. Older files are passed to <paramref name="migrate"/> before deserialization.</param>
-    /// <param name="migrate">Changes old JSON in place: (data, fileVersion).</param>
+    /// <summary>
+    /// Loads the main file or falls back to its .bak copy. Returns a new instance if neither can be loaded.
+    /// </summary>
+    /// <typeparam name="T">The type to deserialize from JSON, such as settings data or a save slot.</typeparam>
+    /// <returns>The loaded instance or a new instance if loading failed.</returns>
     protected T LoadOrCreate<T>(string filePath, int version = 0, Action<JsonObject, int> migrate = null) where T : class, new() =>
         TryLoad(filePath, version, migrate, out T loaded) ? loaded : new T();
 
