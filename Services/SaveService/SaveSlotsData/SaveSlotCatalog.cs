@@ -38,6 +38,7 @@ public class SaveSlotCatalog<TMetadataDetails> : ISaveSlotCatalog<TMetadataDetai
             throw new ArgumentNullException(nameof(name));
 
         var index = FindIndex(name);
+
         if (index < 0)
             _slots.Add(metadata.WithName(name));
         else

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Helpers.Services
 {
-public enum SlotCreationResult
+public enum ESlotCreationResult
 {
     Created,
     NameInUse,
@@ -14,13 +14,22 @@ public enum SlotCreationResult
 public interface ISaveService<TMetadataDetails> : IDisposable where TMetadataDetails : struct
 {
     ISaveSlotCatalog<TMetadataDetails> SlotCatalog { get; }
-    string ActiveSlotName { get; }
+    SlotMetadata<TMetadataDetails> ActiveSlotMetadata { get; }
 
     /// <summary>
     /// Creates a slot without replacing an existing file. Pass null for a unique name derived from <paramref name="defaultName"/>.
     /// </summary>
-    SlotCreationResult CreateNewSlot<TSaveData>(TSaveData data, TMetadataDetails details, int version, string defaultName, string name = null);
+    ESlotCreationResult CreateNewSlot<TSaveData>(TSaveData data, TMetadataDetails details, int version, string name);
 
+    /// <summary>
+    ///
+    /// </summary>
+    /// <param name="name"></param>
+    /// <param name="version"></param>
+    /// <param name="data"></param>
+    /// <param name="details"></param>
+    /// <typeparam name="TSaveData"></typeparam>
+    /// <returns></returns>
     bool OverwriteSlot<TSaveData>(string name, int version, TSaveData data, TMetadataDetails details);
 
     bool LoadSlot<TSaveData>(string name, int version, out TSaveData data);

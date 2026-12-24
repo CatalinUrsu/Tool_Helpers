@@ -21,7 +21,7 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
 #region Fields
 
     public ISaveSlotCatalog<TMetadataDetails> SlotCatalog => _сatalog;
-    public string ActiveSlotName { get; private set; }
+    public SlotMetadata<TMetadataDetails> ActiveSlotMetadata { get; private set; }
 
     protected readonly SaveSlotCatalog<TMetadataDetails> _сatalog;
     readonly string _slotsDirectory;
@@ -40,35 +40,32 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
         _сatalog = new SaveSlotCatalog<TMetadataDetails>(slotLimit);
     }
 
-    public virtual SlotCreationResult CreateNewSlot<TSaveData>(TSaveData data, TMetadataDetails details, int version, string defaultName, string name = null)
+    public virtual ESlotCreationResult CreateNewSlot<TSaveData>(TSaveData data, TMetadataDetails details, int version, string name)
     {
-        var slotName = name ?? defaultName;
+        var slotName = name;
 
         if (!SaveServiceTool.IsValidSlotName(slotName))
-            return SlotCreationResult.InvalidName;
+            return ESlotCreationResult.InvalidName;
 
         if (name != null && SaveServiceTool.SlotFileExists(SaveServiceTool.GetSaveSlotPath(_slotsDirectory, name)))
-            return SlotCreationResult.NameInUse;
+            return ESlotCreationResult.NameInUse;
 
         if (!_сatalog.HasFreeSlot)
-            return SlotCreationResult.LimitReached;
+            return ESlotCreationResult.LimitReached;
 
         // Add a suffix to a default name if a save already uses it (e.g. "2023_01_01_12-00", "2023_01_01_12-00 (2)", "2023_01_01_12-00 (3)", etc.).
-        if (name == null)
+        var suffix = 2;
+        while (SaveServiceTool.SlotFileExists(SaveServiceTool.GetSaveSlotPath(_slotsDirectory, slotName)))
         {
-            var suffix = 2;
-            while (SaveServiceTool.SlotFileExists(SaveServiceTool.GetSaveSlotPath(_slotsDirectory, slotName)))
-            {
-                slotName = $"{defaultName} ({suffix})";
-                if (!SaveServiceTool.IsValidSlotName(slotName))
-                    return SlotCreationResult.InvalidName;
+            slotName = $"{name} ({suffix})";
+            if (!SaveServiceTool.IsValidSlotName(slotName))
+                return ESlotCreationResult.InvalidName;
 
-                suffix++;
-            }
+            suffix++;
         }
 
         WriteSlot(slotName, version, data, details, replaceExisting: false);
-        return SlotCreationResult.Created;
+        return ESlotCreationResult.Created;
     }
 
     public bool OverwriteSlot<TSaveData>(string name, int version, TSaveData data, TMetadataDetails details)
@@ -87,7 +84,7 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
             return false;
 
         data = slot.Data;
-        ActiveSlotName = name;
+        ActiveSlotMetadata = slot.Metadata;
         _сatalog.Set(name, slot.Metadata);
         return true;
     }
@@ -137,10 +134,10 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
         if (!SaveServiceTool.SlotFileExists(saveSlotPath))
             return false;
 
-        Delete(saveSlotPath);
-        if (string.Equals(ActiveSlotName, name, StringComparison.OrdinalIgnoreCase))
-            ActiveSlotName = null;
+        if (string.Equals(ActiveSlotMetadata.Name, name, StringComparison.OrdinalIgnoreCase))
+            ActiveSlotMetadata = default;
 
+        Delete(saveSlotPath);
         _сatalog.Remove(name);
 
         return true;
@@ -171,7 +168,7 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
         }
 
         // Clear the catalog and reset the active slot name.
-        ActiveSlotName = null;
+        ActiveSlotMetadata = default;
         _сatalog.Clear();
     }
 
@@ -218,7 +215,7 @@ public abstract class SaveServiceBase<TMetadataDetails> : ISaveService<TMetadata
         var slotPath = SaveServiceTool.GetSaveSlotPath(_slotsDirectory, name);
         SaveServiceTool.WriteSave(slotPath, slot, version, replaceExisting);
 
-        ActiveSlotName = name;
+        ActiveSlotMetadata = metadata;
         _сatalog.Set(name, metadata);
     }
 
