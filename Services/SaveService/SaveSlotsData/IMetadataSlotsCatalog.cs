@@ -12,6 +12,6 @@ public interface IMetadataSlotsCatalog<TMetadataDetails> where TMetadataDetails 
     /// <summary>
     /// Complete snapshots of saved slots
     /// </summary>
-    IReadOnlyObservableList<MetadataSlot<TMetadataDetails>> Slots { get; }
+    IReadOnlyObservableList<Metadata<TMetadataDetails>> Slots { get; }
 }
 }

@@ -13,9 +13,9 @@ public class MetadataSlotsCatalog<TMetadataDetails> : IMetadataSlotsCatalog<TMet
     public int Limit { get; }
     public int Count => _slots.Count;
     public bool HasFreeSlot => Count < Limit;
-    public IReadOnlyObservableList<MetadataSlot<TMetadataDetails>> Slots => _slots;
+    public IReadOnlyObservableList<Metadata<TMetadataDetails>> Slots => _slots;
 
-    readonly ObservableList<MetadataSlot<TMetadataDetails>> _slots;
+    readonly ObservableList<Metadata<TMetadataDetails>> _slots;
     const int MAX_SLOTS_LIMIT = 20;
 
 #endregion
@@ -33,7 +33,7 @@ public class MetadataSlotsCatalog<TMetadataDetails> : IMetadataSlotsCatalog<TMet
     }
 
     /// <summary>Publishes new metadata while preserving the original spelling of an existing name.</summary>
-    public void Set(string name, MetadataSlot<TMetadataDetails> metadata)
+    public void Set(string name, Metadata<TMetadataDetails> metadata)
     {
         if (name == null)
             throw new ArgumentNullException(nameof(name));
@@ -68,7 +68,7 @@ public class MetadataSlotsCatalog<TMetadataDetails> : IMetadataSlotsCatalog<TMet
 #region Private methods
 
     /// <summary>Applies a rescan, publishing only actual changes.</summary>
-    internal void ReplaceAll(IReadOnlyList<MetadataSlot<TMetadataDetails>> slots)
+    internal void ReplaceAll(IReadOnlyList<Metadata<TMetadataDetails>> slots)
     {
         //
         for (var i = _slots.Count - 1; i >= 0; i--)
@@ -93,7 +93,7 @@ public class MetadataSlotsCatalog<TMetadataDetails> : IMetadataSlotsCatalog<TMet
         return -1;
     }
 
-    static bool Contains(IReadOnlyList<MetadataSlot<TMetadataDetails>> slots, string name)
+    static bool Contains(IReadOnlyList<Metadata<TMetadataDetails>> slots, string name)
     {
         foreach (var slot in slots)
             if (SlotNameMatch(slot.Name, name))
@@ -104,7 +104,7 @@ public class MetadataSlotsCatalog<TMetadataDetails> : IMetadataSlotsCatalog<TMet
 
     static bool SlotNameMatch(string slotName, string name) => string.Equals(slotName, name, StringComparison.OrdinalIgnoreCase);
 
-    static bool IsSame(MetadataSlot<TMetadataDetails> a, MetadataSlot<TMetadataDetails> b) =>
+    static bool IsSame(Metadata<TMetadataDetails> a, Metadata<TMetadataDetails> b) =>
         a.UpdatedAt == b.UpdatedAt && EqualityComparer<TMetadataDetails>.Default.Equals(a.Details, b.Details);
 
 #endregion
