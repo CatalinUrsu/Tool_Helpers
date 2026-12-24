@@ -1,8 +1,8 @@
 using System;
-using System.Collections.Generic;
 
 namespace Helpers.Services
 {
+/// <summary>Check this result before starting a new game. Only Created means the slot was written.</summary>
 public enum ESlotCreationResult
 {
     Created,
@@ -11,45 +11,32 @@ public enum ESlotCreationResult
     LimitReached
 }
 
-public interface ISaveService<TMetadataDetails> : IDisposable where TMetadataDetails : struct
+/// <summary>Use this service to manage named slots. Creating, loading or writing a slot makes it active.</summary>
+public interface ISaveService<TData, TDetails> : IDisposable where TDetails : struct
 {
-    ISaveSlotCatalog<TMetadataDetails> SlotCatalog { get; }
-    SlotMetadata<TMetadataDetails> ActiveSlotMetadata { get; }
+    IMetadataSlotsCatalog<TDetails> SlotCatalog { get; }
+    Metadata<TDetails> ActiveMetadata { get; }
+    TData ActiveSlotData { get; }
 
-    /// <summary>
-    /// Creates a slot without replacing an existing file. Pass null for a unique name derived from <paramref name="defaultName"/>.
-    /// </summary>
-    ESlotCreationResult CreateNewSlot<TSaveData>(TSaveData data, TMetadataDetails details, int version, string name);
+    /// <summary>Creates and activates a slot. Returns a conflict, invalid name or limit result without overwriting.</summary>
+    ESlotCreationResult CreateNewSlot(TData data, TDetails details, string name);
 
-    /// <summary>
-    ///
-    /// </summary>
-    /// <param name="name"></param>
-    /// <param name="version"></param>
-    /// <param name="data"></param>
-    /// <param name="details"></param>
-    /// <typeparam name="TSaveData"></typeparam>
-    /// <returns></returns>
-    bool OverwriteSlot<TSaveData>(string name, int version, TSaveData data, TMetadataDetails details);
+    /// <summary>Writes all known data and activates the slot. Returns false for invalid or missing names.</summary>
+    bool OverwriteSlot(string name, TData data, TDetails details);
 
-    bool LoadSlot<TSaveData>(string name, int version, out TSaveData data);
+    /// <summary>Commits registered parts together. Invalid handles throw, missing slots return false, single files are unsupported.</summary>
+    bool SaveParts(string name, TData data, TDetails details, params SavePartHandle[] parts);
 
-    /// <summary>
-    /// Rebuilds the catalog from readable slot files and backups.
-    /// </summary>
-    /// <param name="version">The current save format version.</param>
-    /// <typeparam name="TSaveData">The type of the progress stored in a slot.</typeparam>
-    void RefreshSlots<TSaveData>(int version);
+    /// <summary>Activates a verified snapshot or returns false and default data without changing the active slot.</summary>
+    bool LoadSlot(string name, out TData data);
 
-    void Flush();
+    /// <summary>Rebuilds the catalog from readable snapshots, including backup-only slots.</summary>
+    void RefreshSlots();
 
+    /// <summary>Removes the slot and its backups. Returns false for invalid or missing names.</summary>
     bool DeleteSlot(string name);
 
-    void Delete(string filePath);
-
-    /// <summary>
-    /// Deletes all slot files and their backups, clears the catalog and resets the active slot.
-    /// </summary>
+    /// <summary>Deletes slots in this storage and resets active state after successful deletion.</summary>
     void DeleteAllSaves();
 }
 }
