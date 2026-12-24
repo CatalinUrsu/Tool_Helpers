@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.UI;
 using TriInspector;
+using UnityEngine.UI;
 using ObservableCollections;
 using UnityEngine.Assertions;
 using UnityEngine.EventSystems;

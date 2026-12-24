@@ -1,17 +1,20 @@
 ﻿using System.IO;
 using UnityEngine;
 using UnityEditor;
+#if !UNITY_6000_2_OR_NEWER
+using ObjectId = System.Int32;
+#endif
 using System.Collections.Generic;
 using UnityEditor.SceneManagement;
 using UnityEngine.SceneManagement;
 #if UNITY_ADDRESSABLES
 using UnityEditor.AddressableAssets;
-using UnityEditor.AddressableAssets.Settings;
 #endif
 #if UNITY_6000_2_OR_NEWER
 using ObjectId = UnityEngine.EntityId;
-#else
-using ObjectId = System.Int32;
+#endif
+#if UNITY_ADDRESSABLES
+using UnityEditor.AddressableAssets.Settings;
 #endif
 
 namespace Helpers.Editor

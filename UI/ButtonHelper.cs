@@ -2,8 +2,8 @@ using R3;
 using System;
 using R3.Triggers;
 using UnityEngine;
-using UnityEngine.UI;
 using TriInspector;
+using UnityEngine.UI;
 
 namespace Helpers.UI
 {

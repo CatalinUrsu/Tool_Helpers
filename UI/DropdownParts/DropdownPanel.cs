@@ -1,10 +1,9 @@
 ﻿using System;
 using UnityEngine;
-using UnityEngine.UI;
-
 #if DOTWEEN
 using DG.Tweening;
 #endif
+using UnityEngine.UI;
 
 namespace Helpers.UI
 {
