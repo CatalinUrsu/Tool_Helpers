@@ -75,7 +75,7 @@ public static class SaveServiceTool
     /// :<br/><b>True</b> to allow replacing an existing save and keep its previous version as a backup.
     /// <br/><b>False</b> when creating a new slot so a file that appears after the name check stays intact.
     /// </param>
-    public static void WriteSave<T>(string filePath, T data, int version, bool replaceExisting)
+    public static void WriteSave<T>(string filePath, T data, int version, bool replaceExisting, bool keepExistingBackup = false)
     {
         if (data == null)
             throw new ArgumentNullException(nameof(data));
@@ -97,7 +97,7 @@ public static class SaveServiceTool
 
         // If replacing an existing file, create a backup of the original before replacing it.
         if (replaceExisting && File.Exists(filePath))
-            File.Replace(tempPath, filePath, filePath + ConstSaveService.EXTENSION_BACKUP);
+            File.Replace(tempPath, filePath, keepExistingBackup ? null : filePath + ConstSaveService.EXTENSION_BACKUP);
         else
             File.Move(tempPath, filePath);
     }
