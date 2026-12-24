@@ -17,7 +17,7 @@ public sealed class MultiFileStorage<TData, TDetails> : IPartialSaveStorage<TDat
     sealed class Manifest
     {
         public int SaveVersion;
-        public MetadataSlot<TDetails> Metadata;
+        public Metadata<TDetails> Metadata;
         public Dictionary<string, Guid> Parts;
     }
 
@@ -32,7 +32,7 @@ public sealed class MultiFileStorage<TData, TDetails> : IPartialSaveStorage<TDat
     /// <summary>Pairs a registered handle with the functions that read and write its data.</summary>
     sealed class Part
     {
-        public SavePart Handle;
+        public SavePartHandle Handle;
         public bool Optional;
         public Action<string, Guid, TData> Write;
         public Func<string, Guid, TData, bool> Read;
@@ -64,7 +64,7 @@ public sealed class MultiFileStorage<TData, TDetails> : IPartialSaveStorage<TDat
     }
 
     /// <summary>Bind a unique name and version to a model field. Keep the returned handle for partial saves.</summary>
-    public SavePart Register<TPart>(string name,
+    public SavePartHandle Register<TPart>(string name,
                                     int version,
                                     Func<TData, TPart> getter,
                                     Action<TData, TPart> setter,
@@ -79,13 +79,12 @@ public sealed class MultiFileStorage<TData, TDetails> : IPartialSaveStorage<TDat
             if (getter == null || setter == null)
                 throw new ArgumentNullException(getter == null ? nameof(getter) : nameof(setter));
 
-            var handle = new SavePart(name);
+            var handle = new SavePartHandle(name);
             _parts.Add(name, new Part
             {
                 Handle = handle,
                 Optional = optional,
-                Write = (path, id, data) => SaveServiceTool.WriteSave(path,
-                                                                      new Payload<TPart> { Id = id, Version = version, Value = getter(data) }, FORMAT, false),
+                Write = (path, id, data) => SaveServiceTool.WriteSave(path, new Payload<TPart> { Id = id, Version = version, Value = getter(data) }, FORMAT, false),
                 Read = (path, id, data) =>
                 {
                     if (!ReadPayload(path, id, out Payload<TPart> payload) || payload.Version != version)
@@ -150,7 +149,7 @@ public sealed class MultiFileStorage<TData, TDetails> : IPartialSaveStorage<TDat
     }
 
     /// <summary>Updates only the selected parts. Empty, duplicate or foreign handles are rejected before writing.</summary>
-    public TData WriteParts(string name, int version, SaveSlot<TData, TDetails> slot, SavePart[] parts)
+    public TData WriteParts(string name, int version, SaveSlot<TData, TDetails> slot, SavePartHandle[] parts)
     {
         lock (_gate)
         {
