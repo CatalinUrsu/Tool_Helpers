@@ -138,8 +138,7 @@ public static class SaveServiceTool
     {
         WriteIndented = true,
         IncludeFields = true,
-        IgnoreReadOnlyProperties = true,
-        Converters = { new ReactivePropertyJsonConverterFactory() }
+        IgnoreReadOnlyProperties = true
     };
 
     /// <summary>
