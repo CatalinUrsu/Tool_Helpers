@@ -3,6 +3,7 @@ using System;
 using R3.Triggers;
 using UnityEngine;
 using TriInspector;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Helpers.UI
@@ -14,8 +15,11 @@ public class ButtonHelper : MonoBehaviour
     [field: SerializeField, ReadOnly] public Button Btn { get; private set; }
     [field: SerializeField, ReadOnly] public RectTransform RT { get; private set; }
 
-    public event Action OnPointerDown;
-    public event Action OnPointerUp;
+    public Observable<Unit> OnPointerDown => _pointerDown;
+    public Observable<Unit> OnPointerUp => _pointerUp;
+
+    readonly Subject<Unit> _pointerDown = new();
+    readonly Subject<Unit> _pointerUp = new();
 
     protected void OnValidate()
     {
@@ -27,28 +31,28 @@ public class ButtonHelper : MonoBehaviour
     public virtual void Init()
     {
         Btn.OnPointerDownAsObservable()
-           .Subscribe(_ => OnPointerDown_raise())
+           .Subscribe(OnPointerDown_raise)
            .AddTo(this);
 
         Btn.OnPointerUpAsObservable()
-           .Subscribe(_ => OnPointerUp_raise())
+           .Subscribe(OnPointerUp_raise)
            .AddTo(this);
     }
 
-    void OnPointerDown_raise()
+    void OnPointerDown_raise(PointerEventData _)
     {
         if(!IsInteractable()) return;
-        
-        OnPointerDown?.Invoke();
+
+        _pointerDown.OnNext(Unit.Default);
     }
 
-    void OnPointerUp_raise()
+    void OnPointerUp_raise(PointerEventData _)
     {
         if(!IsInteractable()) return;
-        
-        OnPointerUp?.Invoke();
+
+        _pointerUp.OnNext(Unit.Default);
     }
-    
+
     bool IsInteractable() => Btn.interactable;
 }
 }
