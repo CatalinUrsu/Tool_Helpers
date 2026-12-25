@@ -14,7 +14,7 @@ separately depending on project requirements.
 
 - Runtime Audio infrastructure (FMOD)
 - Generic Object Pooling
-- SaveService
+- [SaveService](Services/SaveService/README.md)
 - Async State Machine
 - Scene Loading Services
 - Loading Progress Tracking
@@ -373,92 +373,9 @@ async UniTask LoadNeededScenes()
 
 # SaveService 💾
 
-The [save service](Services/SaveService/SaveServiceBase.cs) stores game progress and menu metadata in named JSON slots.
+Manage named save slots, menu metadata and backup recovery. Use `SingleFileStorage` for complete saves or `MultiFileStorage` to update selected parts together.
 
-## What goes on disk
-
-- Slots live in `Application.persistentDataPath/saves/slots/`. The file name is the key without `.json`, so `Workshop.json` is addressed as `Workshop`. Each file stores `Data` and `Metadata` with `UpdatedAt` in UTC and your project's `Details`.
-- Writes use a temporary file. Overwrites keep the previous version as `.json.bak`. If the main file is missing or unreadable, loading tries the backup. HMAC-SHA256 checks integrity. The JSON stays readable and older valid copies can be restored.
-- Keep global settings in `saves/settings.json`. `DeleteAllSaves()` removes slots and backups, clears the catalog and resets the active slot. It preserves settings in the parent directory.
-
-## Set up a game service
-
-Reference `Helpers.Services` in your assembly definition. Create one service at startup or register it in DI as `ISaveService<PlayerSlotDetails>`. Dispose the service when it is no longer needed to release catalog subscriptions.
-
-```csharp
-using System;
-using System.Globalization;
-using System.Text.Json.Serialization;
-using Helpers;
-using Helpers.Services;
-
-[Serializable]
-public sealed class PlayerProgress
-{
-    public int Level = 1;
-    public int Coins;
-}
-
-[Serializable]
-public readonly struct PlayerSlotDetails
-{
-    public readonly int Level;
-
-    [JsonConstructor]
-    public PlayerSlotDetails(int level) => Level = level;
-}
-
-public sealed class PlayerSaveService : SaveServiceBase<PlayerSlotDetails>
-{
-    const int Version = 1;
-
-    public PlayerProgress Progress { get; private set; } = new();
-
-    public PlayerSaveService(int slotLimit = 10) : base(slotLimit) => Refresh();
-
-    public void Refresh() => RefreshSlots<PlayerProgress>(Version);
-
-    public SlotCreationResult SaveAs(string name = null)
-    {
-        var defaultName = DateTime.Now.ToString("yyyy_MM_dd_HH-mm", CultureInfo.InvariantCulture);
-        return CreateNewSlot(Progress, new PlayerSlotDetails(Progress.Level), Version, defaultName, name);
-    }
-
-    public bool TryLoadGame(string name)
-    {
-        if (!LoadSlot(name, Version, out PlayerProgress loaded))
-            return false;
-
-        Progress = loaded;
-        return true;
-    }
-
-    public bool OverwriteGame(string name) =>
-        OverwriteSlot(name, Version, Progress, new PlayerSlotDetails(Progress.Level));
-
-    public override void Flush()
-    {
-        if (ActiveSlotName != null)
-            OverwriteGame(ActiveSlotName);
-    }
-}
-```
-
-Use public fields for JSON. For immutable metadata, use public read-only fields and `[JsonConstructor]`. Build `Details` from the same progress you save.
-
-## Connect your menu
-
-| Action | How to use the service |
-| --- | --- |
-| Show slots | Subscribe to `SlotCatalog.Slots`, then call `Refresh()` on menu open to pick up external file changes. Each snapshot contains `Name`, `UpdatedAt` and `Details`, newest first and then by name. |
-| Create a slot | `SaveAs()` adds ` (2)`, ` (3)` and so on when the default name is taken. `SaveAs(name)` requires a valid file name. On `NameInUse`, confirm before calling `OverwriteGame(name)`. |
-| Handle the limit | The default is 10 slots, configurable from 1 to 20. Read it from `SlotCatalog.Limit`, e.g. for a `free / limit` counter. On `LimitReached`, use `GetOldestSlotName()` if you want to offer an overwrite. |
-| Load, save or delete | `TryLoadGame(name)` applies loaded progress. `Flush()` writes the active slot. `DeleteSlot(name)` removes one slot and its backup. |
-
-Successful slot operations update the catalog. `SaveAs()` writes current progress. For a new game, pass fresh progress to `CreateNewSlot()`.
-Refreshing publishes one complete snapshot; dispose each subscription when it is no longer needed.
-
-For settings, write with `SaveServiceTool.WriteSave()` and load with the protected `LoadOrCreate<T>()`. Its optional migration callback can update older JSON. Slot operations have no migration callback. In tests, pass a temporary `slotsDirectory` to the base constructor.
+**[SaveService guide and API reference](Services/SaveService/README.md)** · [Quick start](Services/SaveService/README.md#quick-start) · [Partial saves](Services/SaveService/README.md#partial-saves)
 
 ---
 
